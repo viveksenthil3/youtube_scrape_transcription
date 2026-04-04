@@ -1,64 +1,114 @@
-Download videos, transcripts, and convert to ASR-ready audio
 
-What this does
-- Reads a filtered JSON exported at `outputs/A_E - Videos_20260211T044514Z.filtered.json` (you can pass a different file)
-- For each entry with manual (non-auto) subtitles, downloads the video, downloads the manual transcript, and creates a 16 kHz mono WAV audio file suitable for ASR
-- Skips items without manual subtitles and items already processed
-- Keeps a resumeable progress file at `downloads/progress.json`
+# Enhancing Law-Enforcement Audio Transcription: A LoRA-Based Adaptation of Whisper for BWC Footage
 
-Folders created
-- downloads/videos -- downloaded video files
-- downloads/audio -- converted WAV files (16 kHz mono PCM)
-- downloads/transcripts -- manual transcript files (.vtt/.srt)
+**Author:** Vivek Senthil  
+**Date:** April 2026
 
-Quick start (PowerShell on Windows)
+---
 
-1) Install ffmpeg and Python deps
+## Project Overview
 
-```powershell
-# Install Python deps
-python -m pip install -r requirements.txt
-# Install ffmpeg (optionally) via choco if you have Chocolatey
-choco install ffmpeg -y
-# or download from https://ffmpeg.org/ and add to PATH
-```
+This project automates the download of YouTube videos, manual (non-auto) subtitles, and conversion to ASR-ready audio. It also provides tools for transcript normalization, WER (Word Error Rate) analysis, and comparison of manual vs. ASR-generated transcripts.
 
-2) Run the script (defaults to the filtered file in `outputs/`):
+---
+
+## Project Framework
+
+![Whisper Model Architecture](outputs/whisper_arch.jpg)
+*Figure 1: Whisper model architecture for speech-to-text (source: https://doi.org/10.3390/electronics13214227).* 
+
+
+![Low-Rank Adaptaion](outputs/LoRA.png)
+*Figure 2: Low Rank Adaptation architecture(Source: https://doi.org/10.3390/electronics13214227
+L)*
+
+
+---
+
+## Setup & Installation
+
+1. **Clone the repository and enter the project directory.**
+2. **Install Python dependencies:**
+	```powershell
+	python -m pip install -r requirements.txt
+	```
+3. **Install ffmpeg:**
+	- With Chocolatey (Windows):
+	  ```powershell
+	  choco install ffmpeg -y
+	  ```
+	- Or download from [ffmpeg.org](https://ffmpeg.org/) and add to PATH.
+
+---
+
+## Data Preparation & Pipeline Usage
+
+### 1. Download Videos, Subtitles, and Audio
+
+Run the main script (defaults to the filtered file in `outputs/`):
 
 ```powershell
 python download_videos.py
-# or pass a specific file
+# or specify a file
 python download_videos.py "outputs\A_E - Videos_20260211T044514Z.filtered.json"
 ```
 
-Resume behavior
-- The script writes progress to `downloads/progress.json`. If interrupted, re-running the script will skip entries marked done and continue where it left off.
+**Folders created:**
+- `downloads/videos` — downloaded video files
+- `downloads/audio` — converted WAV files (16 kHz mono PCM)
+- `downloads/transcripts` — manual transcript files (.vtt/.srt)
 
-Notes and assumptions
-- Filenames are based on the video title. Titles are sanitized for filesystem safety. If two videos sanitize to the same filename the video_id is appended to the filename to ensure uniqueness.
-- The script uses yt-dlp and ffmpeg. Make sure `ffmpeg` is available on your PATH.
-- The script will only download manual (non-auto) subtitles. It double-checks via yt-dlp metadata and will skip if none are detected.
+Progress is tracked in `downloads/progress.json` for resumable runs.
 
-If you want tweaks (store files elsewhere, different audio sample rate, download formats), tell me and I can update the script.
+### 2. Transcript Normalization & Inspection
 
-## Quick smoke test (run locally)
+Scripts in `scripts/` provide utilities for inspecting and comparing transcript files:
+- `scripts/inspect_transcript_filenames.py` — checks filename matches between reference and hypothesis transcripts.
+- `update_transcript_paths.py` — updates transcript paths as needed.
 
-Ensure ffmpeg is installed and available on PATH. On Windows you can download a build and add the folder containing `ffmpeg.exe` to your PATH.
+### 3. Transcription with Whisper
 
-Install Python deps (recommended in a venv):
-
-```cmd
-python -m pip install -r requirements.txt
-python -m pip install openai-whisper
+To generate ASR transcripts using out-of-the-box Whisper_base:
+```powershell
+python transcribe_whisper_base.py --progress downloads/progress.json
 ```
+Outputs are written to `downloads/transcripts_whisper_base/`.
 
-Run the smoke test which executes the pipeline against the included `test_data` and checks for output:
+### 4. WER Analysis & Evaluation
 
-```cmd
-python scripts/run_smoke_test.py
-```
+Use the notebook `notebooks/wer_analysis.ipynb` for interactive analysis.
 
-The runner uses the `--model tiny` option so the test completes faster and downloads a much smaller model.
+---
+
+## Key Results
+
+
+![WER Results by Split](outputs/wer_summary_table.png)
+
+*Figure 3: Whisper Base Model — WER Results by Data Split (train/val/test).* 
+
+**Sample WER Table:**
+
+| File | WER | Edits | Ref Words |
+|------|-----|-------|-----------|
+| Driver Crashes While Fleeing Police | 0.38 | 232 | 612 |
+| Live PD: Driver Without License | 0.47 | 416 | 878 |
+| Live PD: Multiple Crashes | 0.79 | 526 | 667 |
+| Live PD: Ranch Dressing Dispute | 0.69 | 489 | 709 |
+| Live PD: Seatbelt Saves Driver | 0.52 | 313 | 605 |
+| Police Find Heroine in Tire | 0.38 | 158 | 418 |
+| **OVERALL** | **0.55** | **2134** | **3889** |
+
+See also: `outputs/wer_verification_train.csv` and figures in `outputs/` for more details.
+
+---
+
+## References & Acknowledgments
+
+- Built using [yt-dlp](https://github.com/yt-dlp/yt-dlp), [ffmpeg](https://ffmpeg.org/), and [OpenAI Whisper](https://github.com/openai/whisper).
+
+---
+
 
 If you want to run the full pipeline yourself against your `downloads/progress.json` file:
 

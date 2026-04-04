@@ -1,5 +1,7 @@
 .venv
 __pycache__
 downloads
-downloads - copy
+downloads copy
 test_data
+
+.ipynb_checkpoints
